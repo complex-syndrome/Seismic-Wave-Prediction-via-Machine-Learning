@@ -1,5 +1,10 @@
 #!/bin/bash
+uv sync
+mkdir -p assets
 pushd assets
 uv run kaggle competitions download -c LANL-Earthquake-Prediction
 unzip LANL-Earthquake-Prediction.zip
 popd assets
+echo Setup done! Here is the help page.
+uv run -m mlt
+# TODO: Test this script

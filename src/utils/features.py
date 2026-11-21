@@ -5,6 +5,10 @@ from scipy import stats
 
 
 class FeatureDef:
+    """
+    Data feature calculation functions
+    """
+
     @staticmethod
     def abs_min(abs: np.ndarray):
         return abs.min()
@@ -25,8 +29,8 @@ class FeatureDef:
     @staticmethod
     def percentile(f: dict, arr: np.ndarray):
         """To tell apart min / max"""
-        for q in (1,5,25,50,75,95,99):
-            f[f"q{q}"] = np.percentile(arr,q)
+        for q in (1, 5, 25, 50, 75, 95, 99):
+            f[f"q{q}"] = np.percentile(arr, q)
 
 
 class Features(Enum):
@@ -46,7 +50,12 @@ class Features(Enum):
     def __call__(self, *args, **kwargs):
         return self.value(*args, **kwargs)
 
+
 class FeatureBuilder:
+    """
+    Builder for data features
+    """
+
     def __init__(self, data: np.ndarray):
         self.data: np.ndarray = data
         self.operations: set[Features] = set()
@@ -77,7 +86,6 @@ class FeatureBuilder:
         self.operations.union(features)
         return self.build()
 
-
     def mean(self):
         self.operations.add(Features.mean)
         return self
@@ -98,7 +106,6 @@ class FeatureBuilder:
         self.operations.add(Features.max)
         return self
 
-
     def skew(self):
         self.operations.add(Features.skew)
         return self
@@ -106,7 +113,6 @@ class FeatureBuilder:
     def kurt(self):
         self.operations.add(Features.kurt)
         return self
-
 
     def abs_min(self):
         self.operations.add(Features.abs_min)
@@ -120,7 +126,6 @@ class FeatureBuilder:
         self.operations.add(Features.abs_mean)
         return self
 
-
     def mad(self):
         self.operations.add(Features.mad)
         return self
@@ -130,9 +135,7 @@ class FeatureBuilder:
         return self
 
 
-
-
-# Notes: 
+# Notes:
 # Kurtosis
 # WIKI: As a departure from normality, a : 'degree of flat-toppedness which is greater or less than that of the normal curve'
 # DEF: How much of variance comes from large spikes rather than steady fluctuation

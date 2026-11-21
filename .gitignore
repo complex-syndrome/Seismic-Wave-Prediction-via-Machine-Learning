@@ -9,9 +9,14 @@ wheels/
 # Virtual environments
 .venv
 
-.ipynb_checkpoints
 .ignore
 .cache
+.*checkpoints
 
 assets
 submission
+ref
+
+# Temp
+.features
+logs.txt
