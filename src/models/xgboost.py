@@ -2,8 +2,9 @@ import xgboost as xgb
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-from models.scikit_model import ScikitModel
+from models.base_model import BaseModel
 from utils.consts import SEED
+from utils.log import log_simple
 
 XGB_PARAMS = {
     "eta": 0.03,
@@ -16,14 +17,14 @@ XGB_PARAMS = {
 }
 
 
-class XGBoostModel(ScikitModel):
+class XGBoostModel(BaseModel):
     def transform_fn(self, x):
         if self.model is None:
             raise ValueError("Model not found. Did you train() the model?")
         return xgb.DMatrix(x, feature_names=self.model.feature_names)
 
     def train(self):
-        X, y, groups = self.read_csv()
+        X, y, groups = self.compute_features()
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=SEED
@@ -53,8 +54,8 @@ class XGBoostModel(ScikitModel):
         )
         train_mae = mean_absolute_error(y_train, y_pred_train)
         valid_mae = mean_absolute_error(y_test, y_pred_test)
-        print(f"Train MAE: {train_mae:.4f}")
-        print(f"Valid MAE: {valid_mae:.4f}")
+        log_simple(f"Train MAE: {train_mae:.4f}")
+        log_simple(f"Valid MAE: {valid_mae:.4f}")
 
         # self.plot(y_test, y_pred_test, title="Validation")
         # self.plot(y_train, y_pred_train, title="Train")
@@ -86,4 +87,6 @@ class XGBoostModel(ScikitModel):
     #     plt.tight_layout()
     #
     #     plt.savefig(f"{title}.png")
-    #     print("Saved graph")
+    #     log_simple("Saved graph")
+    def plot(self):
+        return super().plot()

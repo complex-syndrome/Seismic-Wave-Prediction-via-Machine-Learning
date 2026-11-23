@@ -5,8 +5,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 
-from models.scikit_model import ScikitModel
-from utils.features import FeatureBuilder
+from models.base_model import BaseModel
+from utils.log import log_simple
 
 # svr__hyperparams = {
 #     "svr__C": [0.5, 1, 3, 10, 30],
@@ -25,45 +25,15 @@ svr_hyperparams = {
 # Best params: {'svr__C': 3, 'svr__epsilon': 0.5, 'svr__gamma': 0.01}
 
 
-class SVRModel(ScikitModel):
+class SVRModel(BaseModel):
     def transform_fn(self, x):
         if self.model is None:
             raise ValueError("Model not found. Did you train() the model?")
         return x[list(self.model.feature_names_in_)]
 
-    def features(self, data: np.ndarray) -> dict:
-        f: dict = (
-            FeatureBuilder(data)
-            .mean()
-            .std()
-            .min()
-            .max()
-            .abs_mean()
-            .abs_max()
-            .skew()
-            .kurt()
-            .percentile()
-            .build()
-        )
-        # Higher overview for explaining energy and bursts on a longer timescale
-        # Remember data no. = 629_145_480, batch_size = CHUNK_SIZE (10_000_000)
-        for n in (1000, 10000):
-            std_chunks = data[: len(data) // n * n].reshape(-1, n).std(axis=1)
-            f[f"chunk{n}_std_mean"] = std_chunks.mean()
-            f[f"chunk{n}_std_max"] = std_chunks.max()
-            f[f"chunk{n}_std_min"] = std_chunks.min()
-
-        # Fast-Fourier transform (Set default energy to remove bias from std)
-        mag = np.abs(np.fft.rfft(data))
-        bands = np.array_split(mag, 6)
-        for i, b in enumerate(bands):
-            f[f"fft_band{i}_mean"] = b.mean()
-            f[f"fft_band{i}_std"] = b.std()
-        return f
-
     def train(self):
-        X, y, groups = self.read_csv()
-        print(f"{len(X)} segments, {X.shape[1]} features")
+        X, y, groups = self.compute_features()
+        log_simple(f"{len(X)} segments, {X.shape[1]} features")
 
         # StandardScaler normalizes all data to mean 0 std 1
         pipeline = make_pipeline(StandardScaler(), SVR(kernel="rbf"))
@@ -80,15 +50,19 @@ class SVRModel(ScikitModel):
         )  # -MAE because of scikit-learn maximizing scores
         gs.fit(X, y, groups=groups)
 
-        print("Best params:", gs.best_params_)
-        print("CV MAE:", -gs.best_score_)
-        print(
+        log_simple("Best params:", gs.best_params_)
+        log_simple("CV MAE:", -gs.best_score_)
+        log_simple(
             "Baseline (predict mean) MAE:",
             mean_absolute_error(y, np.full_like(y, y.mean())),
         )
         # Should be larger than CV MAE
 
         # For micro-optimizations
-        # print("CV Results:\n", gs.cv_results_)
+        # log_simple("CV Results:\n", gs.cv_results_)
         model = gs.best_estimator_
         self.model = model.fit(X, y)
+        # self.results = {"X": X, "y": y, "groups": groups, "pred": oof, "fold": fold_id}
+
+    def plot(self):
+        return super().plot()

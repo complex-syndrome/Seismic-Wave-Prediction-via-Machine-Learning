@@ -14,9 +14,5 @@ wheels/
 .*checkpoints
 
 assets
-submission
+out
 ref
-
-# Temp
-.features
-logs.txt

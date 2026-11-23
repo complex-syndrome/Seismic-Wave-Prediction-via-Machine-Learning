@@ -2,8 +2,9 @@ import lightgbm as lgb
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-from models.scikit_model import ScikitModel
+from models.base_model import BaseModel
 from utils.consts import SEED
+from utils.log import log_simple
 
 LGBM_PARAMS = {
     "num_leaves": 128,
@@ -23,9 +24,9 @@ LGBM_PARAMS = {
 }
 
 
-class LGBMModel(ScikitModel):
+class LGBMModel(BaseModel):
     def train(self):
-        X, y, groups = self.read_csv()
+        X, y, groups = self.compute_features()
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=SEED
@@ -49,7 +50,10 @@ class LGBMModel(ScikitModel):
 
         train_mae = mean_absolute_error(y_train, y_pred_train)
         valid_mae = mean_absolute_error(y_test, y_pred_valid)
-        print(f"Train MAE: {train_mae:.4f}")
-        print(f"Valid MAE: {valid_mae:.4f}")
+        log_simple(f"Train MAE: {train_mae:.4f}")
+        log_simple(f"Valid MAE: {valid_mae:.4f}")
 
         self.model = model
+
+    def plot(self):
+        return super().plot()

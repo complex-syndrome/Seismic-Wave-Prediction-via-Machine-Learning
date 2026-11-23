@@ -1,11 +1,14 @@
 import numpy as np
 
-from models.scikit_model import ScikitModel
+from models.base_model import BaseModel
 
 
-class SurpriseModel(ScikitModel):
+class SurpriseModel(BaseModel):
     def features(self, data: np.ndarray) -> dict:
         return super().features(data)
 
     def train(self):
         return super().train()
+
+    def plot(self):
+        return super().plot()

@@ -1,41 +1,26 @@
-import sys
 from pathlib import Path
 
 import pandas as pd
 
 
-def get_train_test(target_dir: str) -> tuple[Path, Path]:
-    """
-    Get the train / test within the target directory.
-    The files that should exist are:
-    - train_file: <target>/train.csv
-    - test_dir: <target>/test/
-
-    :param target_dir: Target directory
-    :return: train_file, test_dir
-    """
-    path = Path(target_dir)
-    if path.is_dir():
-        train_file = path / "train.csv"
-        test_dir = path / "test/"
-        if train_file.is_file() and test_dir.is_dir():
-            return train_file, test_dir
-        sys.exit(
-            f"Train file ({train_file}) or test directory ({test_dir}/) not found. Exiting..."
-        )
-    else:
-        sys.exit(f"Train path ({path}) not found. Exiting...")
+def list_all_csvs(dir_: Path) -> list[Path]:
+    return list_dir_with_suffix(dir_, ".csv")
 
 
-def get_all_csvs(dir_: Path) -> list[Path]:
+def list_models(dir_: Path) -> list[Path]:
+    return list_dir_with_suffix(dir_, ".joblib")
+
+
+def list_dir_with_suffix(dir_: Path, suffix: str) -> list[Path]:
     """
-    List all csv files in directory
+    List all files with .{suffix} in directory
 
     :param dir_: Directory to read
-    :return: List of directories
+    :return: List of file paths with .{suffix}
     """
-    # 150_000 samples to predict per test.csv
-    return [file for file in dir_.iterdir() if file.is_file() and file.suffix == ".csv"]
+    if suffix[0] != ".":
+        suffix = "." + suffix
+    return [file for file in dir_.iterdir() if file.is_file() and file.suffix == suffix]
 
 
 def create_submission_csv(to_file: Path, data: pd.DataFrame) -> None:

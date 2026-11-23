@@ -12,20 +12,23 @@ from keras.layers import (
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
-from models.scikit_model import ScikitModel
-from utils.consts import CONFIG, SEED
+from models.base_model import BaseModel
+from utils.config import CONFIG
+from utils.consts import SEED
+from utils.log import log_simple
 
 
-class CNNModel(ScikitModel):
+class CNNModel(BaseModel):
     @staticmethod
     def transform_fn(x) -> np.ndarray:
         x = np.asarray(x, dtype="float32")
         return x.reshape(-1, 1, x.shape[1])  # (samples, timesteps=1, features)
 
-    def __init__(self):
+    def __init__(self, **kwargs):
+        super().__init__()
         self.transform_fn = CNNModel.transform_fn
 
-    def model(self, X):
+    def gen_model(self, X):
         inp = Input(shape=(1, X.shape[1]))
         x = BatchNormalization()(inp)
         x = LSTM(128, return_sequences=True)(
@@ -54,23 +57,25 @@ class CNNModel(ScikitModel):
         return model
 
     def train(self):
-        X, y, groups = self.read_csv()
+        X, y, groups = self.compute_features()
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=SEED
         )
 
-        model = self.model(X_train)
+        model = self.gen_model(X_train)
 
         y_train = np.asarray(y_train, dtype="float32")
         y_test = np.asarray(y_test, dtype="float32")
 
-        print("Training model...")
+        log_simple("Training model...", verbose=True)
+
+        X_train, X_test = self.transform_fn(X_train), self.transform_fn(X_test)
         model.fit(
-            self.transform_fn(X_train),
+            X_train,
             {"regressor": y_train, "classifier": (y_train < 0.5).astype("float32")},
             validation_data=(
-                self.transform_fn(X_test),
+                X_test,
                 {"regressor": y_test, "classifier": (y_test < 0.5).astype("float32")},
             ),
             epochs=200,
@@ -89,14 +94,13 @@ class CNNModel(ScikitModel):
         # Wrap so predict() returns only the TTF output, like the other models
         model = keras.Model(model.input, model.get_layer("regressor").output)
 
-        y_pred_train = model.predict(
-            self.transform_fn(X_train), verbose=CONFIG.verbose
-        ).ravel()
-        y_pred_valid = model.predict(
-            self.transform_fn(X_test), verbose=CONFIG.verbose
-        ).ravel()
+        y_pred_train = model.predict(X_train, verbose=CONFIG.verbose).ravel()
+        y_pred_valid = model.predict(X_test, verbose=CONFIG.verbose).ravel()
 
-        print(f"Train MAE: {mean_absolute_error(y_train, y_pred_train):.4f}")
-        print(f"Valid MAE: {mean_absolute_error(y_test, y_pred_valid):.4f}")
+        log_simple(f"Train MAE: {mean_absolute_error(y_train, y_pred_train):.4f}")
+        log_simple(f"Valid MAE: {mean_absolute_error(y_test, y_pred_valid):.4f}")
 
         self.model = model
+
+    def plot(self):
+        return super().plot()
