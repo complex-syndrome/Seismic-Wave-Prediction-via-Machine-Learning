@@ -1,6 +1,9 @@
 import os
 import warnings
 
+from models.lightgbm import LGBMModel
+from models.svr import SVRModel
+from models.xgboost import XGBoostModel
 from utils.config import CONFIG, parse_args
 from utils.consts import SEED
 from utils.file_io.raw_dataset import write_raw
@@ -18,14 +21,8 @@ import sys
 from enum import Enum
 
 import numpy as np
-import torch
 
-from models.cnn import CNNModel
-from models.lightgbm import LGBMModel
-from models.lstm import LSTMModel
-from models.random_forest import RFModel
-from models.svr import SVRModel
-from models.xgboost import XGBoostModel
+from models.rf import RFModel
 
 
 class Models(Enum):
@@ -34,12 +31,12 @@ class Models(Enum):
     argument = (DisplayName, Model)
     """
 
-    svr = ("Support Vector Regression", SVRModel)
     rf = ("Random Forest", RFModel)
-    cnn = ("Convolutional Neural Network", CNNModel)
-    lstm = ("Long Short-Term Memory", LSTMModel)
+    svr = ("Support Vector Regression", SVRModel)
     xgb = ("XGBoost", XGBoostModel)
     lgbm = ("LightGBM", LGBMModel)
+    # cnn = ("Convolutional Neural Network", CNNModel)
+    # lstm = ("Long Short-Term Memory", LSTMModel)
     # surprise = ("TODO: A surprise novel model", SurpriseModel)  # TODO: Sth here
 
 
@@ -49,23 +46,25 @@ def global_init():
     """
     random.seed(SEED)
     np.random.seed(SEED)
-    torch.manual_seed(SEED)
 
 
-def run(model: Models, **kwargs):
+def run(model: Models):
     val = model.value
     s, l = "-", 50
 
     t = f"\n{s * l} Running model: {val[0]} {s * l}"
-    log_simple(t, verbose=True)
-    val[1](**kwargs).run()
+    log_simple(t, always_print=True)
+    val[1]().run()
 
 
 def main() -> None:
     global_init()
     args = parse_args([m.name for m in Models])
     CONFIG.init(args)
-    log_simple("Initialization Complete.", verbose=True)
+    log_simple(
+        f"Initialization Complete (Using profile: '{CONFIG.profile_dir}').",
+        always_print=True,
+    )
     write_raw()
 
     if args.all:
@@ -91,8 +90,7 @@ if __name__ == "__main__":
 # Check optuna:
 # - How does it work
 # - Compare with self use hyperparams
+# Un-ignore out/ on final submission
 
 # NOTE:
 # Line graphing CNN is hard???
-
-# Graphs

@@ -24,9 +24,15 @@ class CNNModel(BaseModel):
         x = np.asarray(x, dtype="float32")
         return x.reshape(-1, 1, x.shape[1])  # (samples, timesteps=1, features)
 
-    def __init__(self, **kwargs):
+    def __init__(self):
         super().__init__()
         self.transform_fn = CNNModel.transform_fn
+
+    def tune(self):
+        return super()._tune()
+
+    def plot(self):
+        return super()._plot()
 
     def gen_model(self, X):
         inp = Input(shape=(1, X.shape[1]))
@@ -57,7 +63,7 @@ class CNNModel(BaseModel):
         return model
 
     def train(self):
-        X, y, groups = self.compute_features()
+        X, y, groups = self.__compute_features()
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=SEED
@@ -68,7 +74,7 @@ class CNNModel(BaseModel):
         y_train = np.asarray(y_train, dtype="float32")
         y_test = np.asarray(y_test, dtype="float32")
 
-        log_simple("Training model...", verbose=True)
+        log_simple("Training model...", always_print=True)
 
         X_train, X_test = self.transform_fn(X_train), self.transform_fn(X_test)
         model.fit(
@@ -103,4 +109,4 @@ class CNNModel(BaseModel):
         self.model = model
 
     def plot(self):
-        return super().plot()
+        return super()._plot()

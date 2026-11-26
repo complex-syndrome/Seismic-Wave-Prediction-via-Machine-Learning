@@ -16,13 +16,13 @@ def cache_rw(cache_path: Path, data_fn: Callable):
     """
     # Load cache if allows
     if CONFIG.use_cache and cache_path.is_file():
-        log_simple(f"Using cache in {cache_path.resolve()}", verbose=True)
+        log_simple(f"Using cache in {cache_path.resolve()}\n")
         return joblib.load(cache_path)
 
     # Calculate new features
     else:
         data = data_fn()
         if CONFIG.use_cache:  # Don't override previous cache if --no-cache
-            log_simple(f"Saving cache in {cache_path.resolve()}", verbose=True)
+            log_simple(f"Saving cache in {cache_path.resolve()}\n")
             joblib.dump(data, cache_path)
         return data

@@ -1,84 +1,163 @@
 from abc import ABC, abstractmethod
-from pathlib import Path
+from typing import Any
 
 import numpy as np
+import optuna
 import pandas as pd
 from alive_progress import alive_bar
 from joblib.parallel import Parallel, delayed
+from optuna.pruners import MedianPruner
+from optuna.samplers import TPESampler
+from optuna.visualization import (
+    plot_optimization_history,
+    plot_param_importances,
+    plot_slice,
+)
 
 from utils.config import CONFIG
-from utils.consts import N_JOBS, PARALLEL_MODE
+from utils.consts import N_JOBS, PARALLEL_MODE, SEED, TUNE_TRIALS
 from utils.features.get_features import all_features
 from utils.file_io.features_cache import cache_rw
 from utils.file_io.io import create_submission_csv, list_all_csvs
-from utils.file_io.raw_dataset import load_raw
+from utils.file_io.param_tuning import load_study
+from utils.file_io.raw_dataset import load_raw, process_ttf
 from utils.log import log_simple
+from utils.plots import PlotResults
 
 
 class BaseModel(ABC):
     def transform_fn(self, x):
+        """
+        transform: Function to transform features after data feature extraction to fit model.predict(...), defaults to identity(x) if None
+
+        :param x: Data
+        """
         return x
 
     def __init__(self):
         """
         Provide default values
         """
-        self.model = None
+        self.__model = None
+        self.__dataset = None
+        self.__study = None
+        self.__plot_results = None
 
     @abstractmethod
-    def train(self):
+    def train(self) -> Any:
         """
         How to train the model.
-        Sets the model and transform_fn for self
+        Caches are placed at CONFIG.cache_dir
+
+        :return: model: Model to return
+        """
+        log_simple("Training model...", always_print=True)
+
+    @abstractmethod
+    def objective(self, trial: optuna.Trial) -> float:
+        """
+        Objective function for optuna tuning.
         """
 
     @abstractmethod
-    def plot(self):
+    def generate_plot_results(self) -> PlotResults:
         """
-        How to plot the model.
+        Check PlotResults class for more info on what to return
         """
+        log_simple("Generating plot results...", always_print=True)
 
-    def features(self, data: np.ndarray) -> dict:
+    def run(self) -> None:
+        """
+        Run the model
+        """
+        self.__rm_tuning_results_if_needed()
+        self._plot()
+        self.submit()
+
+    def _features(self, data: np.ndarray) -> dict:
         """
         Feature generator for models to train on.
 
         :param data: Raw acoustic_data
         :return: Dictionary of features
         """
-        # Remember to do --no-cache when altering features
+        # Remember to do --no-cache when altering features,
+        # and use the rmcache.sh script to remove the caches (or remove manually on CONFIG.cache_dir)
         return all_features(data)
 
-    def run(self):
+    def _tune(self) -> optuna.Study:
         """
-        Run the model
-        """
-        self.train()
-        self.plot()
-        self.submit()
+        How to tune a model.
+        Caches are placed at CONFIG.tune_dir
 
-    def compute_features(self):
+        :return: study: Return a complete study
         """
-        Load or compute dataset features
-        """
-        cache_path = (
-            Path(CONFIG.cache_dir)
-            / f"cache_{self.__class__.__name__}_window_{CONFIG.window_len}_train_features.pkl"
+        log_simple(
+            "Hyperparams not found, finding suitable hyperparams...", always_print=True
         )
 
-        return cache_rw(cache_path=cache_path, data_fn=self._compute_features)
+        study = optuna.create_study(
+            study_name=self.__class__.__name__,
+            load_if_exists=True,
+            storage=f"sqlite:///{CONFIG.study_storage}",
+            direction="minimize",
+            sampler=TPESampler(seed=SEED),
+            pruner=MedianPruner(n_startup_trials=10, n_warmup_steps=2),
+        )
+        study.optimize(self.objective, n_trials=TUNE_TRIALS, show_progress_bar=True)
+        log_simple(f"Best CV MAE: {study.best_value:.4f}", always_print=True)
+        log_simple(f"Best params: {study.best_params}", always_print=True)
+        return study
+
+    def _plot(self):
+        """
+        How to plot the model.
+        Plots are generated at CONFIG.plot_dir
+        """
+        if CONFIG.no_plot:
+            log_simple(
+                "--no-plot flag found. Not generating plots for this run.",
+                always_print=True,
+            )
+            return
+
+        pr = self.lazy_load_plot_results()
+
+        log_simple("Generating graphs and metrics...", always_print=True)
+        d = CONFIG.plot_dir / self.__class__.__name__
+        d.mkdir(parents=True, exist_ok=True)
+
+        # Self-defined graphs (best effort basis)
+        pr.plt_feature_importance(d / "feature_importance.png")
+        pr.plt_ground_vs_prediction(d / "ground_vs_prediction.png")
+        pr.plt_timeline(d / "timeline.png")
+        pr.plt_fold_maes(d / "fold_maes.png")
+        pr.plt_confusion_matrix(d / "confusion_matrix.png")
+        pr.write_metrics(d / "metrics.md")
+
+        # Optuna graphs
+        study = pr.study
+        plot_optimization_history(study).write_html(d / "opt_history.html")
+        plot_param_importances(study).write_html(d / "opt_param_importance.html")
+        plot_slice(study).write_html(d / "opt_slice.html")
 
     def submit(self):
         """
         Create a submission.csv that is kaggle format compatible.
-
-        :param model Any: Model to use to predict
-        :param transform Callable(x): Function to transform features after test data extraction, defaults to identity(x) if None
         """
-        if self.model is None:
-            raise ValueError("Model not found. Did you train() the model?")
+        if CONFIG.no_submit:
+            log_simple(
+                "--no-submit flag found. Not generating submissions.csv for this run.",
+                always_print=True,
+            )
+            return
+
+        model = self.lazy_load_model()
+
+        log_simple("Generating submission.csv...", always_print=True)
 
         def _extract(file):
-            return self.features(np.array(pd.read_csv(file)["acoustic_data"].values))
+            return self._features(np.array(pd.read_csv(file)["acoustic_data"].values))
 
         def _generate_features():
             with alive_bar(
@@ -97,29 +176,59 @@ class BaseModel(ABC):
 
         # Load cache if allows
         cache_path = (
-            Path(CONFIG.cache_dir)
+            CONFIG.cache_dir
             / f"cache_{self.__class__.__name__}_submission_features.pkl"
         )
-        Xt = cache_rw(cache_path=cache_path, data_fn=_generate_features)
+        Xt = cache_rw(
+            cache_path=cache_path, data_fn=_generate_features
+        )  # Features need to be regenerated
         Xt = self.transform_fn(Xt)
+
+        f = CONFIG.submission_dir / f"submission_{self.__class__.__name__}.csv"
 
         predictions = pd.DataFrame(
             {
                 "seg_id": [f.stem for f in files],
-                "time_to_failure": np.asarray(self.model.predict(Xt)).reshape(-1),
+                "time_to_failure": np.asarray(model.predict(Xt)).reshape(-1),
             }
         )
-
-        f = Path(CONFIG.submission_dir) / f"submission_{self.__class__.__name__}.csv"
         create_submission_csv(f, predictions)
 
-    def _compute_features(self):
-        """
-        Computes featuures for dataset
+    # Lazy fetches, use these to get model variables
+    def lazy_load_features(self) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+        if self.__dataset is not None:
+            return self.__dataset
 
-        :param stride: Segmentation window
+        else:
+            cache_path = (
+                CONFIG.cache_dir
+                / f"cache_{self.__class__.__name__}_window_{CONFIG.window_len}_train_features.pkl"
+            )
+            return cache_rw(cache_path=cache_path, data_fn=self.__compute_features)
+
+    def lazy_load_study(self) -> optuna.Study:
+        if self.__study is None:
+            self.__study = load_study(
+                self.__class__.__name__, CONFIG.study_storage, self._tune
+            )
+        return self.__study
+
+    def lazy_load_model(self):
+        if self.__model is None:
+            self.__model = self.train()
+        return self.__model
+
+    def lazy_load_plot_results(self):
+        if self.__plot_results is None:
+            self.__plot_results = self.generate_plot_results()
+        return self.__plot_results
+
+    def __compute_features(self) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+        """
+        Computes features for dataset
         """
         ad, ttf = load_raw()
+        ttf = process_ttf(ttf)
         stride = CONFIG.window_len
 
         n = len(ad) // stride  # No need to process the final partial buffer (if exists)
@@ -138,7 +247,7 @@ class BaseModel(ABC):
         with alive_bar(len(X_window), title="Computing features...") as bar:
             results = Parallel(
                 n_jobs=N_JOBS, prefer=PARALLEL_MODE, return_as="generator"
-            )(delayed(self.features)(w) for w in X_window)
+            )(delayed(self._features)(w) for w in X_window)
             rows = []
             for r in results:
                 rows.append(r)
@@ -155,3 +264,20 @@ class BaseModel(ABC):
         log_simple("Groups at: ", np.bincount(groups))
 
         return X, y, groups
+
+    def __rm_tuning_results_if_needed(self):
+        """
+        Removes old study for new re-tuning
+        """
+        if CONFIG.retune_models:
+            log_simple(
+                "`--retune` specified. Removing existing tuned history...",
+                always_print=True,
+            )
+            try:
+                optuna.delete_study(
+                    study_name=self.__class__.__name__,
+                    storage=f"sqlite:///{CONFIG.study_storage}",
+                )
+            except KeyError:
+                pass

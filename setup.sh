@@ -1,5 +1,6 @@
 #!/bin/bash
 uv sync
+uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu134
 mkdir -p assets
 pushd assets
 uv run kaggle competitions download -c LANL-Earthquake-Prediction

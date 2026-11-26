@@ -15,10 +15,14 @@ class Config:
         self.verbose = False
         self.use_cache = True
         self.window_len = 150_000
+        self.retune_models = False
+        self.no_plot = False
+        self.no_submit = False
 
         # Inputs
         self.in_dir = Path("assets/")
         self.out_dir = Path("out/")
+        self.profile_dir = Path("default/")
 
     def init(self, args) -> None:
         self.set_cfg(args)
@@ -26,55 +30,64 @@ class Config:
         self.mkdirs()
 
     @property
-    def train_file(self):
+    def train_file(self) -> Path:
         return self.in_dir / "train.csv"
 
     @property
-    def test_dir(self):
+    def test_dir(self) -> Path:
         return self.in_dir / "test/"
 
     # Outputs
     @property
-    def raw_dir(self):
-        return self.out_dir / ".raw/"
+    def raw_dir(self) -> Path:
+        return self.out_dir / ".raw" / self.profile_dir
 
     @property
-    def cache_dir(self):
-        return self.out_dir / ".cache/"
+    def tune_dir(self) -> Path:
+        return self.out_dir / "tune" / self.profile_dir
 
     @property
-    def checkpoints_dir(self):
-        return self.out_dir / ".checkpoints/"
+    def cache_dir(self) -> Path:
+        return self.out_dir / ".cache" / self.profile_dir
 
     @property
-    def plot_dir(self):
-        return self.out_dir / "plot/"
+    def plot_dir(self) -> Path:
+        return self.out_dir / "plot" / self.profile_dir
 
     @property
-    def submission_dir(self):
-        return self.out_dir / "submission/"
+    def submission_dir(self) -> Path:
+        return self.out_dir / "submission" / self.profile_dir
 
     @property
-    def ad_cache(self):
+    def study_storage(self) -> Path:
+        return (self.tune_dir / "hyperparams.db").resolve()
+
+    @property
+    def ad_cache(self) -> Path:
         return self.raw_dir / f"{AD}.npy"
 
     @property
-    def ttf_cache(self):
+    def ttf_cache(self) -> Path:
         return self.raw_dir / f"{TTF}.npy"
 
     def set_cfg(self, args) -> None:
+        self.profile_dir = args.profile
         self.verbose = args.verbose
         self.use_cache = not args.no_cache
         self.window_len = args.window
         self.in_dir = Path(args.train)
         self.out_dir = Path(args.output)
+        self.retune_models = args.retune
+        self.no_plot = args.no_plot
+        self.no_submit = args.no_submit
 
     def mkdirs(self) -> None:
-        Path(self.raw_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.cache_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.checkpoints_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.plot_dir).mkdir(parents=True, exist_ok=True)
-        Path(self.submission_dir).mkdir(parents=True, exist_ok=True)
+        # Saved to git to reduce submission runtime, can be ignored if needed
+        self.raw_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.tune_dir.mkdir(parents=True, exist_ok=True)
+        self.plot_dir.mkdir(parents=True, exist_ok=True)
+        self.submission_dir.mkdir(parents=True, exist_ok=True)
 
     def sanity_check(self) -> None:
         """
@@ -134,7 +147,7 @@ def parse_args(choices: list[str]):
     )
     ap.add_argument(
         "--no-cache",
-        help="Don't use or override existing cache in .cache/, use this flag when data features change",
+        help="Don't use or override existing cache, use this flag when data features change",
         action="store_true",
         default=not CONFIG.use_cache,
     )
@@ -145,9 +158,33 @@ def parse_args(choices: list[str]):
         default=CONFIG.out_dir,
     )
     ap.add_argument(
+        "-p",
+        "--profile",
+        help="Used to isolate runs, WILL overwrite previous contents for same profile name so please check first",
+        default=CONFIG.profile_dir,
+    )
+    ap.add_argument(
         "-w",
         "--window",
         help="Window length",
         default=CONFIG.window_len,
+    )
+    ap.add_argument(
+        "--retune",
+        help="Tune / Retune models (If no tuned params found, the program will auto-tune the parameters, this will take some time.)",
+        action="store_true",
+        default=CONFIG.retune_models,
+    )
+    ap.add_argument(
+        "--no-plot",
+        help="Disables plotting of data",
+        action="store_true",
+        default=CONFIG.no_plot,
+    )
+    ap.add_argument(
+        "--no-submit",
+        help="Disables submitting of data",
+        action="store_true",
+        default=CONFIG.no_submit,
     )
     return ap.parse_args()

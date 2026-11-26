@@ -21,9 +21,15 @@ class LSTMModel(BaseModel):
         x = np.asarray(x, dtype="float32")
         return x.reshape(-1, 1, x.shape[1])  # (samples, timesteps=1, features)
 
-    def __init__(self, **kwargs):
+    def __init__(self):
         super().__init__()
         self.transform_fn = LSTMModel.transform_fn
+
+    def tune(self):
+        return super()._tune()
+
+    def plot(self):
+        return super()._plot()
 
     def gen_model(self, X):
         inp = Input(shape=(1, X.shape[1]))
@@ -45,7 +51,7 @@ class LSTMModel(BaseModel):
         return model
 
     def train(self):
-        X, y, groups = self.compute_features()
+        X, y, groups = self.__compute_features()
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=SEED
@@ -56,7 +62,7 @@ class LSTMModel(BaseModel):
         y_train = np.asarray(y_train, dtype="float32")
         y_test = np.asarray(y_test, dtype="float32")
 
-        log_simple("Training model...", verbose=True)
+        log_simple("Training model...", always_print=True)
         model.fit(
             self.transform_fn(X_train),
             {"regressor": y_train, "classifier": (y_train < 0.5).astype("float32")},
@@ -91,6 +97,3 @@ class LSTMModel(BaseModel):
         log_simple(f"Valid MAE: {mean_absolute_error(y_test, y_pred_valid):.4f}")
 
         self.model = model
-
-    def plot(self):
-        return super().plot()

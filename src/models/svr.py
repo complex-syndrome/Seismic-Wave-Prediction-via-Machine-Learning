@@ -1,68 +1,99 @@
+from typing import ClassVar
+
 import numpy as np
+import pandas as pd
+from alive_progress import alive_bar
+from optuna import Trial, TrialPruned
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import GridSearchCV, GroupKFold
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 
 from models.base_model import BaseModel
-from utils.log import log_simple
-
-# svr__hyperparams = {
-#     "svr__C": [0.5, 1, 3, 10, 30],
-#     "svr__gamma": ["scale", 0.01, 0.003, 0.001],
-#     "svr__epsilon": [0.1, 0.5],
-# }
-
-# [C] Regularization (high number less tolerance)
-# Gamma (Smoothness of decision boundary, Large will overfit)
-# Epsilon (tube penalty width, within tube no penalty)
-svr_hyperparams = {
-    "svr__C": [3],
-    "svr__gamma": ["scale", 0.01],
-    "svr__epsilon": [0.5],
-}
-# Best params: {'svr__C': 3, 'svr__epsilon': 0.5, 'svr__gamma': 0.01}
+from utils.consts import N_JOBS, SEED
+from utils.plots import PlotResults
+from utils.train import get_splits
 
 
 class SVRModel(BaseModel):
+    params: ClassVar[dict] = {"kernel": "rbf"}
+
     def transform_fn(self, x):
-        if self.model is None:
-            raise ValueError("Model not found. Did you train() the model?")
-        return x[list(self.model.feature_names_in_)]
+        return x[list(self.lazy_load_model().feature_names_in_)]
 
     def train(self):
-        X, y, groups = self.compute_features()
-        log_simple(f"{len(X)} segments, {X.shape[1]} features")
+        super().train()
+        X, y, _ = self.lazy_load_features()
+        return self._make_train().fit(X, y)
 
-        # StandardScaler normalizes all data to mean 0 std 1
-        pipeline = make_pipeline(StandardScaler(), SVR(kernel="rbf"))
+    def objective(self, trial: Trial) -> float:
+        X, y, groups = self.lazy_load_features()
+        splits = get_splits(X, y, groups)
+        params = {
+            # Kernel: Line (Although able to permute through it also, however takes a long long time to compute and actually rbf is good enough already)
+            # [C] Regularization (high number less tolerance)
+            # Gamma (Smoothness of decision boundary, Large will overfit)
+            # Epsilon (tube penalty width, within tube no penalty)
+            **SVRModel.params,
+            "C": trial.suggest_float("C", 0.1, 100, log=True),
+            "gamma": trial.suggest_float("gamma", 1e-4, 1e-1, log=True),
+            "epsilon": trial.suggest_float("epsilon", 0.01, 2.0, log=True),
+        }
+        maes = []
+        for fold, (tr, te) in enumerate(splits):
+            m = self._make_pipeline(SVR(**params))
+            m.fit(X.iloc[tr], y[tr])
+            maes.append(mean_absolute_error(y[te], m.predict(X.iloc[te])))
+            trial.report(float(np.mean(maes)), fold)
+            if trial.should_prune():
+                raise TrialPruned()
+        return float(np.mean(maes))
 
-        # Cross train and validation
-        cv = GroupKFold(n_splits=4)  # len(svr__C) * CV_SPLITS (4)
-        gs = GridSearchCV(
-            pipeline,
-            svr_hyperparams,
-            cv=cv,
-            scoring="neg_mean_absolute_error",
-            n_jobs=-1,
-            verbose=1,
-        )  # -MAE because of scikit-learn maximizing scores
-        gs.fit(X, y, groups=groups)
+    def generate_plot_results(self) -> PlotResults:
+        X, y, groups = self.lazy_load_features()
+        study = self.lazy_load_study()
 
-        log_simple("Best params:", gs.best_params_)
-        log_simple("CV MAE:", -gs.best_score_)
-        log_simple(
-            "Baseline (predict mean) MAE:",
-            mean_absolute_error(y, np.full_like(y, y.mean())),
+        super().generate_plot_results()
+        ret = PlotResults(
+            y=y,
+            groups=groups,
+            importance=pd.Series(dtype=float),
+            study=study,
         )
-        # Should be larger than CV MAE
 
-        # For micro-optimizations
-        # log_simple("CV Results:\n", gs.cv_results_)
-        model = gs.best_estimator_
-        self.model = model.fit(X, y)
-        # self.results = {"X": X, "y": y, "groups": groups, "pred": oof, "fold": fold_id}
+        imps = []
+        splits = get_splits(X, y, groups)
+        with alive_bar(
+            len(splits), title="Generating plot data from cross-validation..."
+        ) as bar:
+            for fold, (tr, te) in enumerate(splits):
+                m = self._make_train().fit(X.iloc[tr], y[tr])
+                ret.pred[te] = m.predict(X.iloc[te])
+                ret.fold[te] = fold
 
-    def plot(self):
-        return super().plot()
+                r = permutation_importance(
+                    m,
+                    X.iloc[te],
+                    y[te],
+                    scoring="neg_mean_absolute_error",
+                    n_repeats=3,
+                    random_state=SEED,
+                    n_jobs=N_JOBS,
+                )
+                imps.append(
+                    r.importances_mean  # pyright: ignore[reportAttributeAccessIssue]
+                )
+                bar()
+        ret.importance = pd.Series(np.mean(imps, axis=0), index=X.columns)
+        return ret
+
+    def _make_train(self) -> Pipeline:
+        return self._make_pipeline(self._make_model())
+
+    def _make_pipeline(self, model: SVR) -> Pipeline:
+        # StandardScaler normalizes all data to mean 0 std 1
+        return make_pipeline(StandardScaler(), model)
+
+    def _make_model(self) -> SVR:
+        return SVR(**SVRModel.params, **self.lazy_load_study().best_params)

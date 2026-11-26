@@ -39,7 +39,7 @@ def _write_raw() -> None:
 
 def write_raw() -> None:
     if not (CONFIG.ad_cache.is_file() and CONFIG.ttf_cache.is_file()):
-        log_simple("Raw data not found. Writing it...", verbose=True)
+        log_simple("Raw data not found. Writing it...", always_print=True)
         _write_raw()
 
 
@@ -47,3 +47,7 @@ def load_raw() -> tuple[np.ndarray, np.ndarray]:
     return np.load(CONFIG.ad_cache, mmap_mode="r"), np.load(
         CONFIG.ttf_cache, mmap_mode="r"
     )
+
+
+def process_ttf(ttf: np.ndarray):
+    return np.sqrt(ttf)
