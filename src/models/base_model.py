@@ -16,24 +16,17 @@ from optuna.visualization import (
 
 from utils.config import CONFIG
 from utils.consts import N_JOBS, PARALLEL_MODE, SEED, TUNE_TRIALS
-from utils.features.get_features import all_features
+from utils.features.get_features import even_more_features
 from utils.file_io.features_cache import cache_rw
 from utils.file_io.io import create_submission_csv, list_all_csvs
 from utils.file_io.param_tuning import load_study
-from utils.file_io.raw_dataset import load_raw, process_ttf
+from utils.file_io.raw_dataset import load_raw
 from utils.log import log_simple
 from utils.plots import PlotResults
+from utils.process_ttf import process_ttf
 
 
 class BaseModel(ABC):
-    def transform_fn(self, x):
-        """
-        transform: Function to transform features after data feature extraction to fit model.predict(...), defaults to identity(x) if None
-
-        :param x: Data
-        """
-        return x
-
     def __init__(self):
         """
         Provide default values
@@ -43,6 +36,16 @@ class BaseModel(ABC):
         self.__study = None
         self.__plot_results = None
 
+    # Should implement
+    def transform_fn(self, x):
+        """
+        transform: Function to transform features after data feature extraction to fit model.predict(...), defaults to identity(x) if None
+
+        :param x: Data
+        """
+        return x
+
+    # Must implement
     @abstractmethod
     def train(self) -> Any:
         """
@@ -66,6 +69,7 @@ class BaseModel(ABC):
         """
         log_simple("Generating plot results...", always_print=True)
 
+    # No need to implement
     def run(self) -> None:
         """
         Run the model
@@ -82,8 +86,10 @@ class BaseModel(ABC):
         :return: Dictionary of features
         """
         # Remember to do --no-cache when altering features,
-        # and use the rmcache.sh script to remove the caches (or remove manually on CONFIG.cache_dir)
-        return all_features(data)
+        # or remove manually on CONFIG.cache_dir
+        # Checkout utils/features/get_features for examples
+        return even_more_features(data)
+        # return solution2ndplace(data)
 
     def _tune(self) -> optuna.Study:
         """
@@ -176,9 +182,8 @@ class BaseModel(ABC):
 
         # Load cache if allows
         cache_path = (
-            CONFIG.cache_dir
-            / f"cache_{self.__class__.__name__}_submission_features.pkl"
-        )
+            CONFIG.cache_dir / "cache_submission_features.pkl"
+        )  # Calculate features once for all models
         Xt = cache_rw(
             cache_path=cache_path, data_fn=_generate_features
         )  # Features need to be regenerated
@@ -195,16 +200,27 @@ class BaseModel(ABC):
         create_submission_csv(f, predictions)
 
     # Lazy fetches, use these to get model variables
-    def lazy_load_features(self) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
-        if self.__dataset is not None:
-            return self.__dataset
+    def lazy_load_features(
+        self, no_process_ttf=False
+    ) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+        """
+        Load features (for training if not exists)
 
-        else:
+        :param: no_process_ttf: Does not need to process_ttf when plotting
+        """
+
+        if self.__dataset is None:
             cache_path = (
                 CONFIG.cache_dir
-                / f"cache_{self.__class__.__name__}_window_{CONFIG.window_len}_train_features.pkl"
+                / f"cache_window_{CONFIG.window_len}_train_features.pkl"
             )
-            return cache_rw(cache_path=cache_path, data_fn=self.__compute_features)
+            X, y, groups = cache_rw(
+                cache_path=cache_path, data_fn=self.__compute_features
+            )
+            if not no_process_ttf:
+                y = process_ttf(y)
+            self.__dataset = X, y, groups
+        return self.__dataset
 
     def lazy_load_study(self) -> optuna.Study:
         if self.__study is None:
@@ -228,9 +244,7 @@ class BaseModel(ABC):
         Computes features for dataset
         """
         ad, ttf = load_raw()
-        ttf = process_ttf(ttf)
         stride = CONFIG.window_len
-
         n = len(ad) // stride  # No need to process the final partial buffer (if exists)
 
         # Start: Last index of window 0

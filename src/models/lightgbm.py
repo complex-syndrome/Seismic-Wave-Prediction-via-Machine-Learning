@@ -71,7 +71,7 @@ class LGBMModel(BaseModel):
 
     def generate_plot_results(self) -> PlotResults:
         model = self.lazy_load_model()
-        X, y, groups = self.lazy_load_features()
+        X, y, groups = self.lazy_load_features(no_process_ttf=True)
         study = self.lazy_load_study()
         super().generate_plot_results()
 

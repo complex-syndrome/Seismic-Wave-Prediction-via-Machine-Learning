@@ -1,99 +1,52 @@
+from typing import ClassVar
+
 import keras
-import numpy as np
-from keras.layers import (
-    LSTM,
-    BatchNormalization,
-    Dense,
-    Input,
-)
-from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import train_test_split
+from keras.layers import LSTM, BatchNormalization, Dense, Dropout, Input
+from optuna import Trial
 
-from models.base_model import BaseModel
-from utils.config import CONFIG
-from utils.consts import SEED
-from utils.log import log_simple
+from models.keras_nn import KerasNN
 
 
-class LSTMModel(BaseModel):
-    @staticmethod
-    def transform_fn(x) -> np.ndarray:
-        x = np.asarray(x, dtype="float32")
-        return x.reshape(-1, 1, x.shape[1])  # (samples, timesteps=1, features)
+class LSTMModel(KerasNN):
+    params: ClassVar[dict] = {
+        "lstm_units": 128,
+        "dense_units": 64,
+        "dropout": 0.0,
+        "learning_rate": 0.008,
+        "clf_weight": 1.0,
+        "batch_size": 256,
+    }
 
-    def __init__(self):
-        super().__init__()
-        self.transform_fn = LSTMModel.transform_fn
+    def _make_model(self, X, params: dict | None = None):
+        p = {**LSTMModel.params, **(params or {})}
 
-    def tune(self):
-        return super()._tune()
-
-    def plot(self):
-        return super()._plot()
-
-    def gen_model(self, X):
         inp = Input(shape=(1, X.shape[1]))
         x = BatchNormalization()(inp)
-        x = LSTM(128, return_sequences=True)(x)
-        x = LSTM(64)(x)  # last LSTM returns (batch, 64), so no Flatten needed
-        x = Dense(64, activation="relu")(x)
-        x = Dense(32, activation="relu")(x)
+        x = LSTM(p["lstm_units"], return_sequences=True)(x)
+        x = LSTM(p["lstm_units"] // 2)(x)  # 128 -> 64 by default
+        for units in (p["dense_units"], p["dense_units"] // 2):
+            x = Dense(units, activation="relu")(x)
+            if p["dropout"] > 0:
+                x = Dropout(p["dropout"])(x)
 
         ttf = Dense(1, activation="relu", name="regressor")(x)
         clf = Dense(1, activation="sigmoid", name="classifier")(x)
+
         model = keras.models.Model(inputs=inp, outputs=[ttf, clf])
         model.compile(
-            optimizer=keras.optimizers.Nadam(learning_rate=0.008),
+            optimizer=keras.optimizers.Nadam(learning_rate=p["learning_rate"]),
             loss={"regressor": "mae", "classifier": "binary_crossentropy"},
-            loss_weights={"regressor": 8, "classifier": 1},
+            loss_weights={"regressor": 8, "classifier": p["clf_weight"]},
             metrics={"regressor": "mae"},
         )
         return model
 
-    def train(self):
-        X, y, groups = self.__compute_features()
-
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=SEED
-        )
-
-        model = self.gen_model(X_train)
-
-        y_train = np.asarray(y_train, dtype="float32")
-        y_test = np.asarray(y_test, dtype="float32")
-
-        log_simple("Training model...", always_print=True)
-        model.fit(
-            self.transform_fn(X_train),
-            {"regressor": y_train, "classifier": (y_train < 0.5).astype("float32")},
-            validation_data=(
-                self.transform_fn(X_test),
-                {"regressor": y_test, "classifier": (y_test < 0.5).astype("float32")},
-            ),
-            epochs=200,
-            batch_size=256,
-            callbacks=[
-                keras.callbacks.EarlyStopping(
-                    monitor="val_regressor_mae",
-                    mode="min",
-                    patience=20,
-                    restore_best_weights=True,
-                ),
-            ],
-            verbose=CONFIG.verbose,
-        )
-
-        # Wrap so predict() returns only the TTF output, like the other models
-        model = keras.Model(model.input, model.get_layer("regressor").output)
-
-        y_pred_train = model.predict(
-            self.transform_fn(X_train), verbose=CONFIG.verbose
-        ).ravel()
-        y_pred_valid = model.predict(
-            self.transform_fn(X_test), verbose=CONFIG.verbose
-        ).ravel()
-
-        log_simple(f"Train MAE: {mean_absolute_error(y_train, y_pred_train):.4f}")
-        log_simple(f"Valid MAE: {mean_absolute_error(y_test, y_pred_valid):.4f}")
-
-        self.model = model
+    def _suggest(self, trial: Trial) -> dict:
+        return {
+            "lstm_units": trial.suggest_categorical("lstm_units", [32, 64, 128, 256]),
+            "dense_units": trial.suggest_categorical("dense_units", [32, 64, 128]),
+            "dropout": trial.suggest_float("dropout", 0.0, 0.4),
+            "learning_rate": trial.suggest_float("learning_rate", 1e-4, 1e-2, log=True),
+            "clf_weight": trial.suggest_float("clf_weight", 0.1, 5.0, log=True),
+            "batch_size": trial.suggest_categorical("batch_size", [128, 256, 512]),
+        }

@@ -1,8 +1,23 @@
 import argparse
 import sys
+from enum import Enum, auto
 from pathlib import Path
 
 from utils.consts import AD, TTF
+
+
+class FP(Enum):
+    even_more_features = auto()
+    solution2ndplace = auto()
+    solution1stplace = auto()
+    newest = auto()
+
+
+class PTC(Enum):
+    identity = auto()
+    sqrt = auto()
+    tfrac = auto()
+    tmod = auto()
 
 
 class Config:
@@ -14,10 +29,15 @@ class Config:
         # Flags
         self.verbose = False
         self.use_cache = True
-        self.window_len = 150_000
+        self.recache = False
         self.retune_models = False
         self.no_plot = False
         self.no_submit = False
+
+        # Variables
+        self.window_len = 150_000
+        self.process_ttf = PTC.identity
+        self.feature_processing = FP.even_more_features
 
         # Inputs
         self.in_dir = Path("assets/")
@@ -40,7 +60,7 @@ class Config:
     # Outputs
     @property
     def raw_dir(self) -> Path:
-        return self.out_dir / ".raw" / self.profile_dir
+        return self.out_dir / ".raw"
 
     @property
     def tune_dir(self) -> Path:
@@ -71,15 +91,24 @@ class Config:
         return self.raw_dir / f"{TTF}.npy"
 
     def set_cfg(self, args) -> None:
-        self.profile_dir = args.profile
-        self.verbose = args.verbose
-        self.use_cache = not args.no_cache
         self.window_len = args.window
-        self.in_dir = Path(args.train)
-        self.out_dir = Path(args.output)
-        self.retune_models = args.retune
+
+        # Bool
+        self.use_cache = not args.no_cache
+        self.verbose = args.verbose
         self.no_plot = args.no_plot
         self.no_submit = args.no_submit
+
+        self.recache = args.recache
+        self.retune_models = args.retune
+
+        self.process_ttf = PTC[args.process_ttf]
+        self.feature_processing = FP[args.feature_processing]
+
+        # Path
+        self.profile_dir = args.profile
+        self.in_dir = Path(args.train)
+        self.out_dir = Path(args.output)
 
     def mkdirs(self) -> None:
         # Saved to git to reduce submission runtime, can be ignored if needed
@@ -176,6 +205,12 @@ def parse_args(choices: list[str]):
         default=CONFIG.retune_models,
     )
     ap.add_argument(
+        "--recache",
+        help="Overwrites all cache.",
+        action="store_true",
+        default=CONFIG.recache,
+    )
+    ap.add_argument(
         "--no-plot",
         help="Disables plotting of data",
         action="store_true",
@@ -186,5 +221,17 @@ def parse_args(choices: list[str]):
         help="Disables submitting of data",
         action="store_true",
         default=CONFIG.no_submit,
+    )
+    ap.add_argument(
+        "--process-ttf",
+        help="Some processing of ttf you would like to do against",
+        default=CONFIG.process_ttf,
+        choices=[p.name for p in PTC],
+    )
+    ap.add_argument(
+        "--feature-processing",
+        help="Some processing of features you would like to do against",
+        default=CONFIG.feature_processing,
+        choices=[p.name for p in FP],
     )
     return ap.parse_args()

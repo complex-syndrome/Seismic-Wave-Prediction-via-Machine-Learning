@@ -74,7 +74,7 @@ class XGBoostModel(BaseModel):
     def generate_plot_results(self) -> PlotResults:
         model = self.lazy_load_model()
         study = self.lazy_load_study()
-        X, y, groups = self.lazy_load_features()
+        X, y, groups = self.lazy_load_features(no_process_ttf=True)
         super().generate_plot_results()
 
         _imp = model.get_score(importance_type="gain")

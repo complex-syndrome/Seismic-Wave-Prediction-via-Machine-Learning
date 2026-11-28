@@ -1,7 +1,17 @@
 import os
 import warnings
 
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"  # Affects CPU only
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
+os.environ["TF_FORCE_GPU_ALLOW_GROWTH"] = "true"  # must be set before TF initializes
+os.environ["TF_GPU_ALLOCATOR"] = "cuda_malloc_async"
+warnings.filterwarnings("ignore")
+
+import optuna
+
+from models.cnn import CNNModel
 from models.lightgbm import LGBMModel
+from models.lstm import LSTMModel
 from models.svr import SVRModel
 from models.xgboost import XGBoostModel
 from utils.config import CONFIG, parse_args
@@ -9,12 +19,7 @@ from utils.consts import SEED
 from utils.file_io.raw_dataset import write_raw
 from utils.log import log_simple
 
-os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"  # Affects CPU only
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-os.environ["TF_FORCE_GPU_ALLOW_GROWTH"] = "true"  # must be set before TF initializes
-os.environ["TF_GPU_ALLOCATOR"] = "cuda_malloc_async"
-warnings.filterwarnings("ignore")
-
+optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 import random
 import sys
@@ -35,8 +40,8 @@ class Models(Enum):
     svr = ("Support Vector Regression", SVRModel)
     xgb = ("XGBoost", XGBoostModel)
     lgbm = ("LightGBM", LGBMModel)
-    # cnn = ("Convolutional Neural Network", CNNModel)
-    # lstm = ("Long Short-Term Memory", LSTMModel)
+    cnn = ("Convolutional Neural Network", CNNModel)
+    lstm = ("Long Short-Term Memory", LSTMModel)
     # surprise = ("TODO: A surprise novel model", SurpriseModel)  # TODO: Sth here
 
 
@@ -62,7 +67,10 @@ def main() -> None:
     args = parse_args([m.name for m in Models])
     CONFIG.init(args)
     log_simple(
-        f"Initialization Complete (Using profile: '{CONFIG.profile_dir}').",
+        f"Using profile: '{CONFIG.profile_dir}'\n"
+        + f"Using process_ttf: '{CONFIG.process_ttf.name}'\n"
+        + f"Processing features using: '{CONFIG.feature_processing.name}'\n"
+        + "Initialization Complete.",
         always_print=True,
     )
     write_raw()

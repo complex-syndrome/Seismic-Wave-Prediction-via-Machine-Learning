@@ -47,7 +47,3 @@ def load_raw() -> tuple[np.ndarray, np.ndarray]:
     return np.load(CONFIG.ad_cache, mmap_mode="r"), np.load(
         CONFIG.ttf_cache, mmap_mode="r"
     )
-
-
-def process_ttf(ttf: np.ndarray):
-    return np.sqrt(ttf)

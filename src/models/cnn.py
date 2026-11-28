@@ -1,5 +1,6 @@
-import keras
-import numpy as np
+from typing import ClassVar
+
+import optuna
 from keras import models, optimizers
 from keras.layers import (
     LSTM,
@@ -9,42 +10,49 @@ from keras.layers import (
     Flatten,
     Input,
 )
-from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import train_test_split
+from torch.nn import Dropout
 
-from models.base_model import BaseModel
-from utils.config import CONFIG
-from utils.consts import SEED
-from utils.log import log_simple
+from models.keras_nn import KerasNN
 
 
-class CNNModel(BaseModel):
-    @staticmethod
-    def transform_fn(x) -> np.ndarray:
-        x = np.asarray(x, dtype="float32")
-        return x.reshape(-1, 1, x.shape[1])  # (samples, timesteps=1, features)
+class CNNModel(KerasNN):
+    params: ClassVar[dict] = {
+        "lstm_units": 128,
+        "conv_filters": 128,
+        "dense_units": 64,
+        "dropout": 0.0,
+        "learning_rate": 0.008,
+        "clf_weight": 1.0,
+        "batch_size": 256,
+    }
 
-    def __init__(self):
-        super().__init__()
-        self.transform_fn = CNNModel.transform_fn
+    def _suggest(self, trial: optuna.Trial) -> dict:
+        return {
+            "lstm_units": trial.suggest_categorical("lstm_units", [32, 64, 128, 256]),
+            "conv_filters": trial.suggest_categorical("conv_filters", [32, 64, 128]),
+            "dense_units": trial.suggest_categorical("dense_units", [32, 64, 128]),
+            "dropout": trial.suggest_float("dropout", 0.0, 0.4),
+            "learning_rate": trial.suggest_float("learning_rate", 1e-4, 1e-2, log=True),
+            "clf_weight": trial.suggest_float("clf_weight", 0.1, 5.0, log=True),
+            "batch_size": trial.suggest_categorical("batch_size", [128, 256, 512]),
+        }
 
-    def tune(self):
-        return super()._tune()
+    def _make_model(self, X, params: dict | None = None):
+        p = {**CNNModel.params, **self.lazy_load_study().best_params}
+        f = p["conv_filters"]
 
-    def plot(self):
-        return super()._plot()
-
-    def gen_model(self, X):
         inp = Input(shape=(1, X.shape[1]))
         x = BatchNormalization()(inp)
-        x = LSTM(128, return_sequences=True)(
-            x
-        )  # LSTM as first layer performed better than Dense.
-        x = Convolution1D(128, (2), activation="relu", padding="same")(x)
-        x = Convolution1D(84, (2), activation="relu", padding="same")(x)
-        x = Convolution1D(64, (2), activation="relu", padding="same")(x)
+        x = LSTM(p["lstm_units"], return_sequences=True)(x)
 
+        for filters in (f, int(f * 0.66), f // 2):  # 128, 84, 64 by default
+            x = Convolution1D(filters, 2, activation="relu", padding="same")(x)
         x = Flatten()(x)
+
+        for units in (p["dense_units"], p["dense_units"] // 2):
+            x = Dense(units, activation="relu")(x)
+            if p["dropout"] > 0:
+                x = Dropout(p["dropout"])(x)
 
         x = Dense(64, activation="relu")(x)
         x = Dense(32, activation="relu")(x)
@@ -53,60 +61,10 @@ class CNNModel(BaseModel):
         classifier = Dense(1, activation="sigmoid", name="classifier")(x)
 
         model = models.Model(inputs=inp, outputs=[ttf, classifier])
-        opt = optimizers.Nadam(learning_rate=0.008)
         model.compile(
-            optimizer=opt,
+            optimizer=optimizers.Nadam(learning_rate=p["learning_rate"]),
             loss={"regressor": "mae", "classifier": "binary_crossentropy"},
             loss_weights={"regressor": 8, "classifier": 1},
             metrics={"regressor": "mae"},
         )
         return model
-
-    def train(self):
-        X, y, groups = self.__compute_features()
-
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=SEED
-        )
-
-        model = self.gen_model(X_train)
-
-        y_train = np.asarray(y_train, dtype="float32")
-        y_test = np.asarray(y_test, dtype="float32")
-
-        log_simple("Training model...", always_print=True)
-
-        X_train, X_test = self.transform_fn(X_train), self.transform_fn(X_test)
-        model.fit(
-            X_train,
-            {"regressor": y_train, "classifier": (y_train < 0.5).astype("float32")},
-            validation_data=(
-                X_test,
-                {"regressor": y_test, "classifier": (y_test < 0.5).astype("float32")},
-            ),
-            epochs=200,
-            batch_size=256,
-            callbacks=[
-                keras.callbacks.EarlyStopping(
-                    monitor="val_regressor_mae",
-                    mode="min",
-                    patience=20,
-                    restore_best_weights=True,
-                ),
-            ],
-            verbose=CONFIG.verbose,
-        )
-
-        # Wrap so predict() returns only the TTF output, like the other models
-        model = keras.Model(model.input, model.get_layer("regressor").output)
-
-        y_pred_train = model.predict(X_train, verbose=CONFIG.verbose).ravel()
-        y_pred_valid = model.predict(X_test, verbose=CONFIG.verbose).ravel()
-
-        log_simple(f"Train MAE: {mean_absolute_error(y_train, y_pred_train):.4f}")
-        log_simple(f"Valid MAE: {mean_absolute_error(y_test, y_pred_valid):.4f}")
-
-        self.model = model
-
-    def plot(self):
-        return super()._plot()
