@@ -42,7 +42,7 @@ class Config:
         # Inputs
         self.in_dir = Path("assets/")
         self.out_dir = Path("out/")
-        self.profile_dir = Path("default/")
+        self.profile_dir = self.profile_autogen()
 
     def init(self, args) -> None:
         self.set_cfg(args)
@@ -135,6 +135,9 @@ class Config:
                 f"Error: Test directory ({self.test_dir.resolve()}/) not found. Exiting..."
             )
 
+    def profile_autogen(self):
+        return f"{self.process_ttf}-{self.feature_processing}"
+
 
 CONFIG = Config()
 
@@ -148,6 +151,20 @@ def parse_args(choices: list[str]):
     """
     ap = argparse.ArgumentParser()
     ap.add_argument(
+        "-m",
+        "--model",
+        help="Model to use",
+        choices=choices,
+        action="extend",
+        nargs="+",
+    )
+    ap.add_argument(
+        "-p",
+        "--profile",
+        help="Used to isolate runs, WILL overwrite previous contents for same profile name so please check first",
+        default=CONFIG.profile_dir,
+    )
+    ap.add_argument(
         "-a",
         "--all",
         help="Run all models [Note: Overrides --model flag]",
@@ -159,14 +176,6 @@ def parse_args(choices: list[str]):
         help="Enable verbose output",
         action="store_true",
         default=CONFIG.verbose,
-    )
-    ap.add_argument(
-        "-m",
-        "--model",
-        help="Model to use",
-        choices=choices,
-        action="extend",
-        nargs="+",
     )
     ap.add_argument(
         "-t",
@@ -185,12 +194,6 @@ def parse_args(choices: list[str]):
         "--output",
         help="Output folder",
         default=CONFIG.out_dir,
-    )
-    ap.add_argument(
-        "-p",
-        "--profile",
-        help="Used to isolate runs, WILL overwrite previous contents for same profile name so please check first",
-        default=CONFIG.profile_dir,
     )
     ap.add_argument(
         "-w",
