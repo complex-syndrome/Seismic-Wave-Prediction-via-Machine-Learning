@@ -48,18 +48,18 @@ def feature_gen(z):
     den_sample_simple = denoise_signal_simple(z)
 
     # Mel-frequency cepstral coefficients
-    mfcc = librosa.feature.mfcc(z)
+    mfcc = librosa.feature.mfcc(y=z)
     mfcc_mean = mfcc.mean(axis=1)
-    mfcc_denoise_simple = librosa.feature.mfcc(den_sample_simple)
+    mfcc_denoise_simple = librosa.feature.mfcc(y=den_sample_simple)
     mfcc_mean_denoise_simple = mfcc_denoise_simple.mean(axis=1)  # 0-19
 
     # Spectral contrast
     lib_spectral_contrast_denoise_simple = librosa.feature.spectral_contrast(
-        den_sample_simple
+        y=den_sample_simple
     ).mean(
         axis=1
     )  # 0-6
-    lib_spectral_contrast = librosa.feature.spectral_contrast(z).mean(axis=1)  # 0-6
+    lib_spectral_contrast = librosa.feature.spectral_contrast(y=z).mean(axis=1)  # 0-6
 
     # Neural network features
     X["NN_zero_crossings_denoise"] = len(np.where(np.diff(np.sign(den_sample)))[0])

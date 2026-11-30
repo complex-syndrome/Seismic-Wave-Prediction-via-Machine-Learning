@@ -21,7 +21,7 @@ def select_features() -> Callable:
             return solution1stplace
         case _:
             raise NotImplementedError(
-                f"Fetaure function for `{CONFIG.feature_processing.name}` not implemented yet."
+                f"Fetaure processing function for `{CONFIG.feature_processing.name}` not implemented yet."
             )
 
 
