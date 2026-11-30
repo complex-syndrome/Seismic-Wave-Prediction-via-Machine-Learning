@@ -4,6 +4,7 @@ from typing import ClassVar
 import keras
 import numpy as np
 import pandas as pd
+import shap
 from alive_progress import alive_bar
 from keras.losses import mean_absolute_error
 from optuna import Trial, TrialPruned
@@ -58,8 +59,8 @@ class KerasNN(BaseModel, ABC):
         X, y, groups = self.lazy_load_features(no_process_ttf=True)
         study = self.lazy_load_study()
 
-        super().generate_plot_results()
         ret = PlotResults(
+            X=X,
             y=y,
             groups=groups,
             importance=self._permutation_importance(X, y),
@@ -74,6 +75,16 @@ class KerasNN(BaseModel, ABC):
                 m = self._fit(X.iloc[tr], y[tr], study.best_params)
                 ret.pred[te] = self._predict(m, X.iloc[te])
                 ret.fold[te] = fold
+
+                # Simple shap
+                predict_fn = lambda data: np.asarray(
+                    self._predict(m, pd.DataFrame(data, columns=X.columns))
+                ).ravel()
+                bg = shap.kmeans(X.iloc[tr], 30)
+                explainer = shap.KernelExplainer(predict_fn, bg)
+                sv = explainer.shap_values(X.iloc[te], nsamples=200, silent=True)
+                ret.shap_values[te] = np.squeeze(sv)
+
                 keras.backend.clear_session()
                 bar()
         return ret

@@ -67,7 +67,6 @@ class BaseModel(ABC):
         """
         Check PlotResults class for more info on what to return
         """
-        log_simple("Generating plot results...", always_print=True)
 
     # No need to implement
     def run(self) -> None:
@@ -129,23 +128,26 @@ class BaseModel(ABC):
 
         pr = self.lazy_load_plot_results()
 
-        log_simple("Generating graphs and metrics...", always_print=True)
         d = CONFIG.plot_dir / self.__class__.__name__
         d.mkdir(parents=True, exist_ok=True)
 
         # Self-defined graphs (best effort basis)
-        pr.plt_feature_importance(d / "feature_importance.png")
-        pr.plt_ground_vs_prediction(d / "ground_vs_prediction.png")
-        pr.plt_timeline(d / "timeline.png")
-        pr.plt_fold_maes(d / "fold_maes.png")
-        pr.plt_confusion_matrix(d / "confusion_matrix.png")
-        pr.write_metrics(d / "metrics.md")
+        pr.plt_feature_importance(d)
+        pr.plt_ground_vs_prediction(d)
+        pr.plt_timeline(d)
+        pr.plt_fold_maes(d)
+        pr.plt_confusion_matrix(d)
+        pr.write_metrics(d)
 
         # Optuna graphs
         study = pr.study
         plot_optimization_history(study).write_html(d / "opt_history.html")
         plot_param_importances(study).write_html(d / "opt_param_importance.html")
         plot_slice(study).write_html(d / "opt_slice.html")
+
+        # SHAP explainability
+        pr.plt_shap_tree(d)
+        log_simple(f"Graphs and metrics generated at {d}.", always_print=True)
 
     def submit(self):
         """

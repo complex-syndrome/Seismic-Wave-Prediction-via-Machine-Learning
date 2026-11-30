@@ -2,6 +2,7 @@ from typing import ClassVar
 
 import numpy as np
 import pandas as pd
+import shap
 from alive_progress import alive_bar
 from optuna import Trial, TrialPruned
 from sklearn.ensemble import RandomForestRegressor
@@ -64,8 +65,8 @@ class RFModel(BaseModel):
         X, y, groups = self.lazy_load_features(no_process_ttf=True)
         study = self.lazy_load_study()
 
-        super().generate_plot_results()
         ret = PlotResults(
+            X=X,
             y=y,
             groups=groups,
             importance=pd.Series(
@@ -83,6 +84,7 @@ class RFModel(BaseModel):
                 m = self._make_model().fit(X.iloc[tr], y[tr])
                 ret.pred[te] = m.predict(X.iloc[te])
                 ret.fold[te] = fold
+                ret.shap_values[te] = shap.TreeExplainer(m).shap_values(X.iloc[te])
                 bar()
         return ret
 

@@ -73,9 +73,9 @@ class LGBMModel(BaseModel):
         model = self.lazy_load_model()
         X, y, groups = self.lazy_load_features(no_process_ttf=True)
         study = self.lazy_load_study()
-        super().generate_plot_results()
 
         ret = PlotResults(
+            X=X,
             y=y,
             groups=groups,
             importance=pd.Series(

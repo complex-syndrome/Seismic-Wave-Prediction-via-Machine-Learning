@@ -7,10 +7,10 @@ from keras.layers import (
     BatchNormalization,
     Convolution1D,
     Dense,
+    Dropout,
     Flatten,
     Input,
 )
-from torch.nn import Dropout
 
 from models.keras_nn import KerasNN
 
@@ -38,7 +38,7 @@ class CNNModel(KerasNN):
         }
 
     def _make_model(self, X, params: dict | None = None):
-        p = {**CNNModel.params, **self.lazy_load_study().best_params}
+        p = {**CNNModel.params, **(params or self.lazy_load_study().best_params)}
         f = p["conv_filters"]
 
         inp = Input(shape=(1, X.shape[1]))

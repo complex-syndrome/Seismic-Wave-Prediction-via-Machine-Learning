@@ -18,7 +18,7 @@ class LSTMModel(KerasNN):
     }
 
     def _make_model(self, X, params: dict | None = None):
-        p = {**LSTMModel.params, **(params or {})}
+        p = {**LSTMModel.params, **(params or self.lazy_load_study().best_params)}
 
         inp = Input(shape=(1, X.shape[1]))
         x = BatchNormalization()(inp)

@@ -7,7 +7,9 @@ authors = [{ name = "complex-syndrome", email = "hanchengmah@gmail.com" }]
 requires-python = ">=3.14"
 dependencies = [
   "alive-progress>=3.3.0",
+  "aspose-html-net>=26.11.0",
   "dask>=2026.8.0",
+  "imgkit>=1.2.3",
   "jupyterlab>=4.6.5",
   "kaggle>=2.2.5",
   "keras>=3.15.1",
@@ -22,6 +24,7 @@ dependencies = [
   "scikit-learn>=1.9.1",
   "scipy>=1.18.1",
   "seaborn>=0.13.2",
+  "shap>=0.54.1",
   "six>=1.17.0",
   "tensorflow[and-cuda]>=2.22.0rc1",
   "torch>=2.15.0",

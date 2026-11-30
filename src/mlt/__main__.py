@@ -8,6 +8,9 @@ os.environ["TF_GPU_ALLOCATOR"] = "cuda_malloc_async"
 warnings.filterwarnings("ignore")
 
 import optuna
+import tensorflow as tf
+
+tf.get_logger().setLevel("ERROR")
 
 from models.cnn import CNNModel
 from models.lightgbm import LGBMModel
@@ -53,12 +56,15 @@ def global_init():
     np.random.seed(SEED)
 
 
+def __print_sep(string: str):
+    s, l = "-", 50
+    t = f"\n{s * l} {string} {s * l}"
+    log_simple(t, always_print=True)
+
+
 def run(model: Models):
     val = model.value
-    s, l = "-", 50
-
-    t = f"\n{s * l} Running model: {val[0]} {s * l}"
-    log_simple(t, always_print=True)
+    __print_sep(f"Running model: {val[0]}")
     val[1]().run()
 
 
@@ -66,11 +72,13 @@ def main() -> None:
     global_init()
     args = parse_args([m.name for m in Models])
     CONFIG.init(args)
+
+    __print_sep("Initializing code")
     log_simple(
         f"Using profile: '{CONFIG.profile_dir}'\n"
         + f"Using process_ttf: '{CONFIG.process_ttf.name}'\n"
         + f"Processing features using: '{CONFIG.feature_processing.name}'\n"
-        + "Initialization Complete.",
+        + "\nInitialization Complete.",
         always_print=True,
     )
     write_raw()

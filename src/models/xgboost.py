@@ -75,13 +75,17 @@ class XGBoostModel(BaseModel):
         model = self.lazy_load_model()
         study = self.lazy_load_study()
         X, y, groups = self.lazy_load_features(no_process_ttf=True)
-        super().generate_plot_results()
 
         _imp = model.get_score(importance_type="gain")
         imp = pd.Series(_imp).reindex(X.columns).fillna(0.0)
 
-        ret = PlotResults(y, groups, imp, study)
-
+        ret = PlotResults(
+            X=X,
+            y=y,
+            groups=groups,
+            importance=imp,
+            study=study,
+        )
         splits = get_splits(X, y, groups)
         with alive_bar(
             len(splits), title="Generating plot data from cross-validation..."

@@ -225,13 +225,13 @@ def parse_args(choices: list[str]):
     ap.add_argument(
         "--process-ttf",
         help="Some processing of ttf you would like to do against",
-        default=CONFIG.process_ttf,
+        default=CONFIG.process_ttf.name,
         choices=[p.name for p in PTC],
     )
     ap.add_argument(
         "--feature-processing",
         help="Some processing of features you would like to do against",
-        default=CONFIG.feature_processing,
+        default=CONFIG.feature_processing.name,
         choices=[p.name for p in FP],
     )
     return ap.parse_args()
