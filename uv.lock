@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version < '3.15' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.15' and sys_platform == 'win32'",
+    "python_full_version < '3.15' and sys_platform == 'emscripten'",
     "python_full_version < '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -142,18 +142,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b9/33/032cdc44182491aa708d06a68b62434140d8c50820a087fac7af37703357/arrow-1.4.0.tar.gz", hash = "sha256:ed0cc050e98001b8779e84d461b0098c4ac597e88704a655582b21d116e526d7", size = 152931, upload-time = "2025-10-18T17:46:46.761Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ed/c9/d7977eaacb9df673210491da99e6a247e93df98c715fc43fd136ce1d3d33/arrow-1.4.0-py3-none-any.whl", hash = "sha256:749f0769958ebdc79c173ff0b0670d59051a535fa26e8eba02953dc19eb43205", size = 68797, upload-time = "2025-10-18T17:46:45.663Z" },
-]
-
-[[package]]
-name = "aspose-html-net"
-version = "26.11.0"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e8/46/2ad534eeb013c21c96452fedd828665fb9384f56f6b436f68e9a1530cdb2/aspose_html_net-26.11.0-py3-none-macosx_10_14_x86_64.whl", hash = "sha256:13446f1783efa3c28298c4c9af4f7f59337c575a8234cf7234aa5be651783d1f", size = 70624272, upload-time = "2026-11-26T20:13:36.928Z" },
-    { url = "https://files.pythonhosted.org/packages/6c/81/fd4145209f5a8d7d730795985eb1dc6e6ea963c47b2d35fc3ae7fd362000/aspose_html_net-26.11.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:73f09bd7234b2f2f5b56ec2df714f2bca15928ca7b41a309fee79baddc28e2b8", size = 56599747, upload-time = "2026-11-26T20:13:57.076Z" },
-    { url = "https://files.pythonhosted.org/packages/2e/65/0aea180d118be22460505c8a4ec933dd856361aabf224acd1a8e6fb34130/aspose_html_net-26.11.0-py3-none-manylinux1_x86_64.whl", hash = "sha256:c657ce77d5f2c740e267ca9a0ddc4dce9a9d5a27a43790ea8d7f59e9f3fc6fc6", size = 83431568, upload-time = "2026-11-26T20:14:17.809Z" },
-    { url = "https://files.pythonhosted.org/packages/83/eb/317ccdf3286d18b78124cba64e1f97b65bd55e56c536404fa932168fe92b/aspose_html_net-26.11.0-py3-none-win32.whl", hash = "sha256:3c5f435fbeb729377ffe679dba901abf1e00dfc67889a0cdc944cbf6cb733188", size = 51352228, upload-time = "2026-11-26T20:14:35.003Z" },
-    { url = "https://files.pythonhosted.org/packages/ad/34/ceae36a532202ad7827bba69184a287704fdfe556c7d19912673d0931808/aspose_html_net-26.11.0-py3-none-win_amd64.whl", hash = "sha256:48aa5e6e90b5c720302886f20cfeead2690f5d2f5737f7c159041b556dfa372e", size = 58844084, upload-time = "2026-11-26T20:14:56.133Z" },
 ]
 
 [[package]]
@@ -1720,7 +1708,6 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alive-progress" },
-    { name = "aspose-html-net" },
     { name = "dask" },
     { name = "imgkit" },
     { name = "jupyterlab" },
@@ -1750,7 +1737,6 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "alive-progress", specifier = ">=3.3.0" },
-    { name = "aspose-html-net", specifier = ">=26.11.0" },
     { name = "dask", specifier = ">=2026.8.0" },
     { name = "imgkit", specifier = ">=1.2.3" },
     { name = "jupyterlab", specifier = ">=4.6.5" },
