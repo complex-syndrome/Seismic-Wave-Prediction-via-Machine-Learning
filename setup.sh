@@ -6,6 +6,6 @@ pushd assets
 uv run kaggle competitions download -c LANL-Earthquake-Prediction
 unzip LANL-Earthquake-Prediction.zip
 popd assets
-echo Setup done! Here is the help page.
+echo "Setup done! Here is the help page (Run \`uv run -m mlt\` to start)".
 uv run -m mlt
 # TODO: Test this script
