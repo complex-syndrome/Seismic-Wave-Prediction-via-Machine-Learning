@@ -84,7 +84,7 @@ def main() -> None:
     )
     write_raw()
 
-    if args.all:
+    if args.all_models:
         for model_path in Models:
             run(model_path)
     else:
@@ -109,6 +109,7 @@ if __name__ == "__main__":
 # - Compare with self use hyperparams
 # Un-ignore out/ on final submission
 # Check metrics
+# Check train graph
 
 # NOTE:
 # Line graphing CNN is hard???

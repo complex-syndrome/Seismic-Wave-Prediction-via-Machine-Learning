@@ -13,11 +13,11 @@ from utils.features.ft_geomann import feature_gen
 
 def select_features() -> Callable:
     match CONFIG.feature_processing:
-        case FP.even_more_features:
+        case FP.v1:
             return even_more_features
-        case FP.solution2ndplace:
+        case FP.v2:
             return solution2ndplace
-        case FP.solution1stplace:
+        case FP.v3:
             return solution1stplace
         case _:
             raise NotImplementedError(
