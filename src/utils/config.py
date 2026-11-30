@@ -176,7 +176,7 @@ def parse_args(choices: list[str]):
     )
     ap.add_argument(
         "--no-cache",
-        help="Don't use or override existing cache, use this flag when data features change",
+        help="Don't use or override existing cache, use this flag to test data features change",
         action="store_true",
         default=not CONFIG.use_cache,
     )

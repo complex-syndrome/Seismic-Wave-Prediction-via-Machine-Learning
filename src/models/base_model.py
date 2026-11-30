@@ -16,7 +16,7 @@ from optuna.visualization import (
 
 from utils.config import CONFIG
 from utils.consts import N_JOBS, PARALLEL_MODE, SEED, TUNE_TRIALS
-from utils.features.get_features import even_more_features
+from utils.features.get_features import select_features
 from utils.file_io.features_cache import cache_rw
 from utils.file_io.io import create_submission_csv, list_all_csvs
 from utils.file_io.param_tuning import load_study
@@ -87,8 +87,7 @@ class BaseModel(ABC):
         # Remember to do --no-cache when altering features,
         # or remove manually on CONFIG.cache_dir
         # Checkout utils/features/get_features for examples
-        return even_more_features(data)
-        # return solution2ndplace(data)
+        return select_features(data)
 
     def _tune(self) -> optuna.Study:
         """

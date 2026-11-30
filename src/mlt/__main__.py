@@ -107,6 +107,7 @@ if __name__ == "__main__":
 # - How does it work
 # - Compare with self use hyperparams
 # Un-ignore out/ on final submission
+# Check metrics
 
 # NOTE:
 # Line graphing CNN is hard???
