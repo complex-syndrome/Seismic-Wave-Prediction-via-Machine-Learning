@@ -69,18 +69,14 @@ def run(model: Models):
 
 
 def main() -> None:
-    quit()
     global_init()
     args = parse_args([m.name for m in Models])
     CONFIG.init(args)
 
     __print_sep("Initializing code")
 
-    if args.all:
-        CONFIG.profile_dir = CONFIG.profile_autogen()
-
     log_simple(
-        f"Using profile: '{CONFIG.profile_dir}'\n"
+        f"Using profile: '{CONFIG.get_profile()}'\n"
         + f"Using process_ttf: '{CONFIG.process_ttf.name}'\n"
         + f"Processing features using: '{CONFIG.feature_processing.name}'\n"
         + "\nInitialization Complete.",
