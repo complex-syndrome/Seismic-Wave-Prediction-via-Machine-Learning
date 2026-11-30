@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -35,6 +36,16 @@ class BaseModel(ABC):
         self.__dataset = None
         self.__study = None
         self.__plot_results = None
+
+        # Feature generator for models to train on.
+        # :param data: Raw acoustic_data
+        # :return: Dictionary of features
+        #
+        # Remember to do --no-cache when altering features,
+        # or remove manually on CONFIG.cache_dir
+        # Checkout utils/features/get_features for examples
+
+        self._features: Callable = select_features()
 
     # Should implement
     def transform_fn(self, x):
@@ -76,18 +87,6 @@ class BaseModel(ABC):
         self.__rm_tuning_results_if_needed()
         self._plot()
         self.submit()
-
-    def _features(self, data: np.ndarray) -> dict:
-        """
-        Feature generator for models to train on.
-
-        :param data: Raw acoustic_data
-        :return: Dictionary of features
-        """
-        # Remember to do --no-cache when altering features,
-        # or remove manually on CONFIG.cache_dir
-        # Checkout utils/features/get_features for examples
-        return select_features(data)
 
     def _tune(self) -> optuna.Study:
         """

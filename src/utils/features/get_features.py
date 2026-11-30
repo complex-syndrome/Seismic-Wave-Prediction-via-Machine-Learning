@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 from scipy.signal import find_peaks
@@ -9,16 +11,18 @@ from utils.features.ft_generic import features
 from utils.features.ft_geomann import feature_gen
 
 
-def select_features(x):
+def select_features() -> Callable:
     match CONFIG.feature_processing:
         case FP.even_more_features:
-            return even_more_features(x)
+            return even_more_features
         case FP.solution2ndplace:
-            return solution2ndplace(x)
+            return solution2ndplace
         case FP.solution1stplace:
-            return solution1stplace(x)
+            return solution1stplace
         case _:
-            raise NotImplementedError
+            raise NotImplementedError(
+                f"Fetaure function for `{CONFIG.feature_processing.name}` not implemented yet."
+            )
 
 
 def even_more_features(x) -> dict:
