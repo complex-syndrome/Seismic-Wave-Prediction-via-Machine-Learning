@@ -1,3 +1,7 @@
+"""
+Adopted from https://www.kaggle.com/code/dkaraflos/1-geomean-nn-and-6featlgbm-2-259-private-lb
+"""
+
 import librosa
 import numpy as np
 import pandas as pd
@@ -112,3 +116,7 @@ def feature_gen(z):
     X["LGBM_fftrhann20000_diff_rate"] = fftrhann20000_diff_rate
 
     return X
+
+
+def v3(x) -> dict:
+    return feature_gen(x).iloc[0].to_dict()

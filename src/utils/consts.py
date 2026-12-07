@@ -2,7 +2,7 @@ import numpy as np
 import torch
 
 AD, TTF = "acoustic_data", "time_to_failure"
-D_TYPE = {AD: np.int16, TTF: np.float64}
+D_TYPE = {AD: np.int16, TTF: np.float64}  # Float64 for more precision
 
 TOTAL_ROWS = 629_145_480  # Shape of train.csv df is (629145480, 2)
 WINDOW = 150_000  # 150_000 samples to predict per test/_.csv

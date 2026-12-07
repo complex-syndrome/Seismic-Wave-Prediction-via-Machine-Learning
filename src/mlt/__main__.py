@@ -12,7 +12,7 @@ import tensorflow as tf
 
 tf.get_logger().setLevel("ERROR")
 
-from models.cnn import CNNModel
+from models.cnn_lstm import CNNModel
 from models.lightgbm import LGBMModel
 from models.lstm import LSTMModel
 from models.svr import SVRModel
@@ -43,9 +43,8 @@ class Models(Enum):
     svr = ("Support Vector Regression", SVRModel)
     xgb = ("XGBoost", XGBoostModel)
     lgbm = ("LightGBM", LGBMModel)
-    cnn = ("Convolutional Neural Network", CNNModel)
+    cnn = ("Convolutional Neural Network + Long Short-Term Memory", CNNModel)
     lstm = ("Long Short-Term Memory", LSTMModel)
-    # surprise = ("TODO: A surprise novel model", SurpriseModel)  # TODO: Sth here
 
 
 def global_init():
@@ -68,11 +67,10 @@ def run(model: Models):
     val[1]().run()
 
 
-def main() -> None:
+def main(all_models=False) -> None:
     global_init()
     args = parse_args([m.name for m in Models])
     CONFIG.init(args)
-
     __print_sep("Initializing code")
 
     log_simple(
@@ -84,9 +82,9 @@ def main() -> None:
     )
     write_raw()
 
-    if args.all_models:
-        for model_path in Models:
-            run(model_path)
+    if all_models or args.all_models:
+        for m in Models:
+            run(m)
     else:
         if args.model:
             targets = []
@@ -104,12 +102,5 @@ if __name__ == "__main__":
     main()
 
 # TODO:
-# Check optuna:
-# - How does it work
-# - Compare with self use hyperparams
 # Un-ignore out/ on final submission
-# Check metrics
-# Check train graph
-
-# NOTE:
-# Line graphing CNN is hard???
+# Fix API

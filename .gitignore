@@ -13,7 +13,10 @@ wheels/
 .cache
 .*checkpoints
 
+
 assets
 ref
-out
 *.bak
+out
+jupyter-notebooks/*
+real_submissions

@@ -16,6 +16,7 @@ from models.keras_nn import KerasNN
 
 
 class CNNModel(KerasNN):
+    # As it has LSTM layers, this is considered a CNN-LSTM model, too late to realise this, but will add it into docs
     params: ClassVar[dict] = {
         "lstm_units": 128,
         "conv_filters": 128,

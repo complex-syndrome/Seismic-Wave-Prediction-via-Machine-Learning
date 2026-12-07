@@ -13,7 +13,7 @@ from scipy.signal.windows import hann
 from sklearn.linear_model import LinearRegression
 
 from utils.features.consts import HANN_WINDOWS, PERCENTILES, SPANS, WINDOWS
-from utils.features.ft_tfresh import add_features, add_more_features
+from utils.features.ft_v1b import add_features, add_more_features
 
 
 def features(x) -> dict:

@@ -133,18 +133,21 @@ class BaseModel(ABC):
         pr.plt_feature_importance(d)
         pr.plt_ground_vs_prediction(d)
         pr.plt_timeline(d)
-        pr.plt_fold_maes(d)
+        pr.plt_cycle_maes(d)
         pr.plt_confusion_matrix(d)
         pr.write_metrics(d)
 
         # Optuna graphs
         study = pr.study
-        plot_optimization_history(study).write_html(d / "opt_history.html")
-        plot_param_importances(study).write_html(d / "opt_param_importance.html")
-        plot_slice(study).write_html(d / "opt_slice.html")
+        plot_optimization_history(study).write_image(d / "opt_history.png")
+        plot_param_importances(study).write_image(d / "opt_param_importance.png")
+        plot_slice(study).write_image(d / "opt_slice.png")
 
         # SHAP explainability
         pr.plt_shap_tree(d)
+
+        # Export to json
+        pr.export_to_json(d)
         log_simple(f"Graphs and metrics generated at {d}.", always_print=True)
 
     def submit(self):
@@ -217,10 +220,12 @@ class BaseModel(ABC):
             X, y, groups = cache_rw(
                 cache_path=cache_path, data_fn=self.__compute_features
             )
-            if not no_process_ttf:
-                y = process_ttf(y)
             self.__dataset = X, y, groups
-        return self.__dataset
+
+        X, y, groups = self.__dataset
+        if not no_process_ttf:
+            y = process_ttf(y)
+        return X, y, groups
 
     def lazy_load_study(self) -> optuna.Study:
         if self.__study is None:

@@ -2,6 +2,7 @@ from typing import ClassVar
 
 import numpy as np
 import pandas as pd
+import shap
 from alive_progress import alive_bar
 from optuna import Trial, TrialPruned
 from sklearn.inspection import permutation_importance
@@ -25,7 +26,7 @@ class SVRModel(BaseModel):
     def train(self):
         super().train()
         X, y, _ = self.lazy_load_features()
-        return self._make_train().fit(X, y)
+        return self._make_model().fit(X, y)
 
     def objective(self, trial: Trial) -> float:
         X, y, groups = self.lazy_load_features()
@@ -65,12 +66,18 @@ class SVRModel(BaseModel):
         imps = []
         splits = get_splits(X, y, groups)
         with alive_bar(
-            len(splits), title="Generating plot data from cross-validation..."
+            len(splits), title="Generating plot data using cross-validation..."
         ) as bar:
             for fold, (tr, te) in enumerate(splits):
-                m = self._make_train().fit(X.iloc[tr], y[tr])
+                m = self._make_model().fit(X.iloc[tr], y[tr])
                 ret.pred[te] = m.predict(X.iloc[te])
                 ret.fold[te] = fold
+
+                background = shap.kmeans(X.iloc[tr], 30)
+                predict_fn = lambda d: m.predict(pd.DataFrame(d, columns=X.columns))
+                explainer = shap.KernelExplainer(predict_fn, background)
+                sv = explainer.shap_values(X.iloc[te], nsamples=200, silent=True)
+                ret.shap_values[te] = np.asarray(sv).reshape(len(te), X.shape[1])
 
                 r = permutation_importance(
                     m,
@@ -88,12 +95,11 @@ class SVRModel(BaseModel):
         ret.importance = pd.Series(np.mean(imps, axis=0), index=X.columns)
         return ret
 
-    def _make_train(self) -> Pipeline:
-        return self._make_pipeline(self._make_model())
-
     def _make_pipeline(self, model: SVR) -> Pipeline:
         # StandardScaler normalizes all data to mean 0 std 1
         return make_pipeline(StandardScaler(), model)
 
-    def _make_model(self) -> SVR:
-        return SVR(**SVRModel.params, **self.lazy_load_study().best_params)
+    def _make_model(self) -> Pipeline:
+        return self._make_pipeline(
+            SVR(**SVRModel.params, **self.lazy_load_study().best_params)
+        )

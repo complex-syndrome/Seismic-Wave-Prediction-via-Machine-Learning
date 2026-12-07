@@ -35,9 +35,7 @@ class KerasNN(BaseModel, ABC):
     def train(self):
         X, y, _ = self.lazy_load_features()
         log_simple("Training model...", always_print=True)
-        model = self._fit(X, y, self.lazy_load_study().best_params)
-        self.model = model  # LSTMModel used to set this; the others returned it
-        return model
+        return self._fit(X, y, self.lazy_load_study().best_params)
 
     def objective(self, trial: Trial) -> float:
         X, y, groups = self.lazy_load_features()
@@ -69,7 +67,7 @@ class KerasNN(BaseModel, ABC):
 
         splits = get_splits(X, y, groups)
         with alive_bar(
-            len(splits), title="Generating plot data from cross-validation..."
+            len(splits), title="Generating plot data using cross-validation..."
         ) as bar:
             for fold, (tr, te) in enumerate(splits):
                 m = self._fit(X.iloc[tr], y[tr], study.best_params)
@@ -122,11 +120,15 @@ class KerasNN(BaseModel, ABC):
         base = mean_absolute_error(ys, self._predict(model, Xs))
 
         scores = {}
-        for col in Xs.columns:
-            deltas = []
-            for _ in range(repeats):
-                Xp = Xs.copy()
-                Xp[col] = rng.permutation(Xp[col].to_numpy())
-                deltas.append(mean_absolute_error(ys, self._predict(model, Xp)) - base)
-            scores[col] = float(np.mean(deltas))
+        with alive_bar(
+            len(Xs.columns), title="Generating permutation importances..."
+        ) as bar:
+            for col in Xs.columns:
+                deltas = []
+                for _ in range(repeats):
+                    Xp = Xs.copy()
+                    Xp[col] = rng.permutation(Xp[col].to_numpy())
+                    deltas.append(mean_absolute_error(ys, self._predict(model, Xp)) - base)
+                scores[col] = float(np.mean(deltas))
+                bar()
         return pd.Series(scores)

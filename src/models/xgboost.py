@@ -3,6 +3,7 @@ from typing import ClassVar
 import numpy as np
 import optuna
 import pandas as pd
+import shap
 import xgboost as xgb
 from alive_progress import alive_bar
 from optuna import TrialPruned
@@ -88,13 +89,14 @@ class XGBoostModel(BaseModel):
         )
         splits = get_splits(X, y, groups)
         with alive_bar(
-            len(splits), title="Generating plot data from cross-validation..."
+            len(splits), title="Generating plot data using cross-validation..."
         ) as bar:
             for fold, (tr, te) in enumerate(splits):
                 dtrain = xgb.DMatrix(X.iloc[tr], label=y[tr])
                 m = self._make_model(dtrain)
                 ret.pred[te] = m.predict(xgb.DMatrix(X.iloc[te]))
                 ret.fold[te] = fold
+                ret.shap_values[te] = shap.TreeExplainer(m).shap_values(X.iloc[te])
                 bar()
         return ret
 

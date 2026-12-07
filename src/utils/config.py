@@ -10,7 +10,12 @@ class FP(Enum):
     v1 = auto()
     v2 = auto()
     v3 = auto()
-    latest = auto()
+
+    # Combination of all best 15 permutation features in v1 v2 v3 across all models and process_ttf
+    v4 = auto()
+
+    # Function for v5 implemented in Jupyter Notebook instead, please generate its cache before running from here
+    v5 = auto()
 
 
 class PTC(Enum):
@@ -169,6 +174,7 @@ def parse_args(choices: list[str]):
         default=CONFIG.profile,
     )
     ap.add_argument(
+        "-a",
         "--all-models",
         help="Run all models [Note: Overrides --model flag]",
         action="store_true",

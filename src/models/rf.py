@@ -78,7 +78,7 @@ class RFModel(BaseModel):
         splits = get_splits(X, y, groups)
 
         with alive_bar(
-            len(splits), title="Generating plot data from cross-validation..."
+            len(splits), title="Generating plot data using cross-validation..."
         ) as bar:
             for fold, (tr, te) in enumerate(splits):
                 m = self._make_model().fit(X.iloc[tr], y[tr])

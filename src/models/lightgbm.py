@@ -4,6 +4,7 @@ import lightgbm as lgb
 import numpy as np
 import optuna
 import pandas as pd
+import shap
 from alive_progress import alive_bar
 from sklearn.metrics import mean_absolute_error
 
@@ -15,7 +16,7 @@ from utils.train import get_splits
 
 class LGBMModel(BaseModel):
     params: ClassVar[dict] = {
-        "max_depth": -1,
+        "max_depth": 5,  # Reduce overfitting
         "objective": "regression_l1",  # MAE
         "device_type": "cpu",  # lgbm requires manual compilation to work, do this first
         "seed": SEED,
@@ -87,12 +88,13 @@ class LGBMModel(BaseModel):
 
         splits = get_splits(X, y, groups)
         with alive_bar(
-            len(splits), title="Generating plot data from cross-validation..."
+            len(splits), title="Generating plot data using cross-validation..."
         ) as bar:
             for fold, (tr, te) in enumerate(splits):
                 m = self._make_model().fit(X.iloc[tr], y[tr])
                 ret.pred[te] = m.predict(X.iloc[te])
                 ret.fold[te] = fold
+                ret.shap_values[te] = shap.TreeExplainer(m).shap_values(X.iloc[te])
                 bar()
         return ret
 

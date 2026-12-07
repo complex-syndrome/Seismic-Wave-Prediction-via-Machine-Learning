@@ -1,7 +1,6 @@
 """
 Name: Time Series Feature extraction based on scalable hypothesis tests
 Source: https://github.com/blue-yonder/tsfresh, https://www.kaggle.com/code/artgor/even-more-features
-Note: Time-consuming, very
 """
 
 from itertools import pairwise, product
