@@ -100,7 +100,3 @@ def main(all_models=False) -> None:
 
 if __name__ == "__main__":
     main()
-
-# TODO:
-# Un-ignore out/ on final submission
-# Fix API
